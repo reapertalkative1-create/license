@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="vi" x-data="app()" x-init="init()" :class="darkMode ? 'dark' : ''">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title x-text="appName + ' — License Dashboard'">License Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: {
+        fontFamily: { sans: ['Inter','ui-sans-serif','system-ui'] },
+        colors: {
+          brand: { 50:'#eef2ff',100:'#e0e7ff',400:'#818cf8',500:'#6366f1',600:'#4f46e5',700:'#4338ca',800:'#3730a3',900:'#312e81' }
+        }
+      }}
+    }
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    [x-cloak]{display:none!important}
+    *{font-family:'Inter',ui-sans-serif,system-ui}
+    ::-webkit-scrollbar{width:5px;height:5px}
+    ::-webkit-scrollbar-track{background:transparent}
+    ::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px}
+    .dark ::-webkit-scrollbar-thumb{background:#334155}
+
+    /* Sidebar nav items */
+    .nav-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;font-size:.875rem;font-weight:500;cursor:pointer;transition:all .15s;color:rgba(255,255,255,.65);width:100%;text-align:left}
+    .nav-item:hover{background:rgba(255,255,255,.08);color:#fff}
+    .nav-item.active{background:rgba(99,102,241,.25);color:#a5b4fc;border:1px solid rgba(99,102,241,.3)}
+    .nav-item .nav-icon{width:18px;height:18px;flex-shrink:0}
+
+    /* Buttons */
+    .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;font-size:.875rem;font-weight:500;transition:all .15s;cursor:pointer;border:none;outline:none}
+    .btn:disabled{opacity:.45;cursor:not-allowed}
+    .btn-primary{background:#4f46e5;color:#fff}.btn-primary:hover:not(:disabled){background:#4338ca}
+    .btn-secondary{background:#f1f5f9;color:#475569}.btn-secondary:hover:not(:disabled){background:#e2e8f0}
+    .dark .btn-secondary{background:#1e293b;color:#94a3b8}.dark .btn-secondary:hover:not(:disabled){background:#334155}
+    .btn-danger{background:#ef4444;color:#fff}.btn-danger:hover:not(:disabled){background:#dc2626}
+    .btn-success{background:#10b981;color:#fff}.btn-success:hover:not(:disabled){background:#059669}
+    .btn-warning{background:#f59e0b;color:#fff}.btn-warning:hover:not(:disabled){background:#d97706}
+    .btn-ghost{background:transparent;color:#64748b;padding:6px}.btn-ghost:hover:not(:disabled){background:#f1f5f9;color:#334155}
+    .dark .btn-ghost:hover:not(:disabled){background:#1e293b;color:#cbd5e1}
+    .btn-sm{padding:5px 12px;font-size:.75rem;border-radius:6px}
+    .btn-icon{padding:6px;border-radius:6px}
+
+    /* Inputs */
+    .input{width:100%;padding:8px 12px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#0f172a;font-size:.875rem;transition:all .15s}
+    .input:focus{outline:none;border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.12)}
+    .dark .input{background:#1e293b;border-color:#334155;color:#f1f5f9}
+    .dark .input:focus{border-color:#6366f1}
+    .input::placeholder{color:#94a3b8}
+
+    /* Card */
+    .card{background:#fff;border-radius:12px;border:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+    .dark .card{background:#1e293b;border-color:#334155}
+
+    /* Badge */
+    .badge{display:inline-flex;align-items:center;padding:2px 10px;border-radius:99px;font-size:.7rem;font-weight:600;letter-spacing:.02em}
+    .badge-green{background:#dcfce7;color:#15803d}.dark .badge-green{background:rgba(21,128,61,.2);color:#4ade80}
+    .badge-red{background:#fee2e2;color:#b91c1c}.dark .badge-red{background:rgba(185,28,28,.2);color:#f87171}
+    .badge-yellow{background:#fef9c3;color:#a16207}.dark .badge-yellow{background:rgba(161,98,7,.2);color:#facc15}
+    .badge-blue{background:#dbeafe;color:#1d4ed8}.dark .badge-blue{background:rgba(29,78,216,.2);color:#60a5fa}
+    .badge-gray{background:#f1f5f9;color:#64748b}.dark .badge-gray{background:#334155;color:#94a3b8}
+    .badge-violet{background:#ede9fe;color:#7c3aed}.dark .badge-violet{background:rgba(124,58,237,.2);color:#a78bfa}
+
+    /* Table */
+    table{width:100%;border-collapse:collapse}
+    thead th{padding:10px 16px;font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8;background:#f8fafc;text-align:left;border-bottom:1px solid #e2e8f0}
+    .dark thead th{background:#0f172a;border-color:#334155}
+    tbody tr{border-bottom:1px solid #f1f5f9;transition:background .1s}
+    .dark tbody tr{border-color:#1e293b}
+    tbody tr:hover{background:#f8fafc}
+    .dark tbody tr:hover{background:rgba(255,255,255,.03)}
+    tbody td{padding:11px 16px;font-size:.875rem;color:#334155}
+    .dark tbody td{color:#cbd5e1}
+    tbody tr:last-child{border-bottom:none}
+
+    /* Stat card accent */
+    .stat-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .stat-icon svg{width:22px;height:22px}
+
+    /* Spinner */
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .spin{animation:spin .7s linear infinite}
+
+    /* Modal backdrop animation */
+    .modal-enter{animation:fadeIn .15s ease-out}
+    @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 antialiased" x-cloak>
+
+<!-- ─── LOGIN ──────────────────────────────────────────── -->
+<div x-show="!isLoggedIn" class="min-h-screen flex items-center justify-center relative overflow-hidden" style="background:linear-gradient(135deg,#1e1b4b 0%,#312e81 40%,#4c1d95 100%)">
+  <!-- Decorative blobs -->
+  <div style="position:absolute;top:-80px;right:-80px;width:320px;height:320px;background:rgba(99,102,241,.2);border-radius:50%;filter:blur(60px)"></div>
+  <div style="position:absolute;bottom:-60px;left:-60px;width:280px;height:280px;background:rgba(139,92,246,.2);border-radius:50%;filter:blur(50px)"></div>
+  <div class="relative w-full max-w-sm mx-4">
+    <!-- Logo -->
+    <div class="text-center mb-8">
+      <div style="display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:16px;margin-bottom:16px;box-shadow:0 8px 32px rgba(99,102,241,.4)">
+        <svg width="32" height="32" fill="none" stroke="#fff" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+      </div>
+      <h1 class="text-2xl font-bold text-white" x-text="appName"></h1>
+      <p style="color:rgba(255,255,255,.5);font-size:.875rem;margin-top:4px">Quản trị License Keys</p>
+    </div>
+    <!-- Card -->
+    <div style="background:rgba(255,255,255,.07);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:32px">
+      <form @submit.prevent="doLogin()">
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div>
+            <label style="display:block;font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:6px">Tên đăng nhập</label>
+            <input x-model="login.username" type="text" placeholder="admin" autocomplete="username" required
+              style="width:100%;padding:10px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:8px;color:#fff;font-size:.875rem;outline:none;transition:all .15s;box-sizing:border-box"
+              onfocus="this.style.borderColor='rgba(99,102,241,.8)';this.style.boxShadow='0 0 0 3px rgba(99,102,241,.2)'"
+              onblur="this.style.borderColor='rgba(255,255,255,.12)';this.style.boxShadow='none'">
+          </div>
+          <div>
+            <label style="display:block;font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:6px">Mật khẩu</label>
+            <input x-model="login.password" type="password" placeholder="••••••••" autocomplete="current-password" required
+              style="width:100%;padding:10px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:8px;color:#fff;font-size:.875rem;outline:none;transition:all .15s;box-sizing:border-box"
+              onfocus="this.style.borderColor='rgba(99,102,241,.8)';this.style.boxShadow='0 0 0 3px rgba(99,102,241,.2)'"
+              onblur="this.style.borderColor='rgba(255,255,255,.12)';this.style.boxShadow='none'">
+          </div>
+          <div x-show="login.error" style="background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.3);border-radius:8px;padding:10px 14px;color:#fca5a5;font-size:.8rem" x-text="login.error"></div>
+          <button type="submit" :disabled="login.loading"
+            style="width:100%;padding:11px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border:none;border-radius:8px;color:#fff;font-size:.875rem;font-weight:600;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:8px"
+            onmouseover="if(!this.disabled)this.style.opacity='.9'" onmouseout="this.style.opacity='1'">
+            <svg x-show="login.loading" class="spin" width="16" height="16" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="rgba(255,255,255,.3)" stroke-width="4"/><path fill="rgba(255,255,255,.9)" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+            <span x-text="login.loading?'Đang đăng nhập...':'Đăng nhập'"></span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ─── MAIN APP ──────────────────────────────────────── -->
+<div x-show="isLoggedIn" class="flex h-screen overflow-hidden" style="display:none">
+
+  <!-- ── SIDEBAR ── -->
+  <aside style="width:240px;flex-shrink:0;background:#0f172a;display:flex;flex-direction:column;border-right:1px solid rgba(255,255,255,.06)">
+    <!-- Brand -->
+    <div style="padding:20px 16px 16px;border-bottom:1px solid rgba(255,255,255,.06)">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:34px;height:34px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <svg width="18" height="18" fill="none" stroke="#fff" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+        </div>
+        <div>
+          <div style="color:#f1f5f9;font-weight:700;font-size:.875rem;line-height:1.2" x-text="appName"></div>
+          <div style="color:rgba(255,255,255,.35);font-size:.7rem">Admin Panel</div>
+        </div>
+      </div>
+    </div>
+    <!-- Nav -->
+    <nav style="flex:1;padding:12px 8px;overflow-y:auto;display:flex;flex-direction:column;gap:2px">
+      <button @click="goTo('dashboard')" class="nav-item" :class="page==='dashboard'&&'active'">
+        <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+        <span>Dashboard</span>
+      </button>
+      <button @click="goTo('licenses')" class="nav-item" :class="page==='licenses'&&'active'">
+        <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <span>License Keys</span>
+        <span x-show="stats.total>0" x-text="stats.total" style="margin-left:auto;background:rgba(99,102,241,.25);color:#a5b4fc;font-size:.65rem;font-weight:700;padding:2px 8px;border-radius:99px"></span>
+      </button>
+      <button @click="goTo('devices')" class="nav-item" :class="page==='devices'&&'active'">
+        <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+        <span>Thiết bị</span>
+        <span x-show="stats.device_count>0" x-text="stats.device_count" style="margin-left:auto;background:rgba(16,185,129,.15);color:#6ee7b7;font-size:.65rem;font-weight:700;padding:2px 8px;border-radius:99px"></span>
+      </button>
+      <button @click="goTo('logs')" class="nav-item" :class="page==='logs'&&'active'">
+        <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        <span>Activation Logs</span>
+      </button>
+    </nav>
+    <!-- User section -->
+    <div style="padding:12px 8px;border-top:1px solid rgba(255,255,255,.06)">
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.04)">
+        <div style="width:30px;height:30px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:.75rem;font-weight:700;color:#fff" x-text="(adminUser||'A').slice(0,1).toUpperCase()"></div>
+        <div style="flex:1;min-width:0">
+          <div style="color:#f1f5f9;font-size:.8rem;font-weight:600;truncate" x-text="adminUser"></div>
+          <div style="color:rgba(255,255,255,.35);font-size:.65rem">Administrator</div>
+        </div>
+        <button @click="doLogout()" title="Đăng xuất" style="padding:5px;border-radius:6px;background:transparent;border:none;cursor:pointer;color:rgba(255,255,255,.3);transition:all .15s" onmouseover="this.style.background='rgba(239,68,68,.15)';this.style.color='#f87171'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.3)'">
+          <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── CONTENT ── -->
+  <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+    <!-- Header -->
+    <header class="flex-shrink-0 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-6" style="height:56px;display:flex;align-items:center;gap:12px">
+      <div style="flex:1">
+        <h2 style="font-size:.95rem;font-weight:600;color:#0f172a" class="dark:text-slate-100">
+          <span x-show="page==='dashboard'">Dashboard</span>
+          <span x-show="page==='licenses'">License Keys</span>
+          <span x-show="page==='devices'">Thiết bị kích hoạt</span>
+          <span x-show="page==='logs'">Activation Logs</span>
+        </h2>
+      </div>
+      <!-- Dark mode toggle -->
+      <button @click="toggleDark()" title="Đổi giao diện" class="btn-ghost" style="border-radius:8px;padding:6px 8px;display:flex;align-items:center;gap:6px;font-size:.75rem;color:#64748b">
+        <svg x-show="!darkMode" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        <svg x-show="darkMode" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+        <span x-text="darkMode?'Light':'Dark'"></span>
+      </button>
+    </header>
+    <!-- Page scroll -->
+    <main class="flex-1 overflow-y-auto" style="padding:24px;background:#f8fafc" :style="darkMode&&'background:#0f172a'">
+
+      <!-- ═══ DASHBOARD PAGE ═══════════════════════════════ -->
+      <div x-show="page==='dashboard'">
+        <!-- Stat cards -->
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px" class="max-lg:grid-cols-2">
+          <div class="card" style="padding:20px;display:flex;align-items:center;gap:16px">
+            <div class="stat-icon" style="background:#ede9fe"><svg fill="none" stroke="#7c3aed" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg></div>
+            <div><p style="font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8">Tổng License</p><p style="font-size:1.75rem;font-weight:700;color:#7c3aed;line-height:1.2" x-text="stats.total"></p></div>
+          </div>
+          <div class="card" style="padding:20px;display:flex;align-items:center;gap:16px">
+            <div class="stat-icon" style="background:#dcfce7"><svg fill="none" stroke="#15803d" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+            <div><p style="font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8">Hoạt động</p><p style="font-size:1.75rem;font-weight:700;color:#15803d;line-height:1.2" x-text="stats.active"></p></div>
+          </div>
+          <div class="card" style="padding:20px;display:flex;align-items:center;gap:16px">
+            <div class="stat-icon" style="background:#fef9c3"><svg fill="none" stroke="#a16207" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+            <div><p style="font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8">Hết hạn</p><p style="font-size:1.75rem;font-weight:700;color:#a16207;line-height:1.2" x-text="stats.expired"></p></div>
+          </div>
+          <div class="card" style="padding:20px;display:flex;align-items:center;gap:16px">
+            <div class="stat-icon" style="background:#fee2e2"><svg fill="none" stroke="#b91c1c" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg></div>
+            <div><p style="font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8">Vô hiệu</p><p style="font-size:1.75rem;font-weight:700;color:#b91c1c;line-height:1.2" x-text="stats.disabled"></p></div>
+          </div>
+        </div>
+        <!-- Chart + Device count -->
+        <div style="display:grid;grid-template-columns:1fr 280px;gap:16px;margin-bottom:24px">
+          <div class="card" style="padding:20px">
+            <h3 style="font-size:.8rem;font-weight:600;color:#64748b;letter-spacing:.04em;text-transform:uppercase;margin-bottom:16px">Hoạt động 7 ngày gần nhất</h3>
+            <canvas id="statsChart" height="100"></canvas>
+          </div>
+          <div class="card" style="padding:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center">
+            <div style="width:52px;height:52px;background:linear-gradient(135deg,#dbeafe,#ede9fe);border-radius:14px;display:flex;align-items:center;justify-content:center">
+              <svg width="26" height="26" fill="none" stroke="#6366f1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            </div>
+            <p style="font-size:.75rem;color:#94a3b8;font-weight:500">Thiết bị kết nối</p>
+            <p style="font-size:2.5rem;font-weight:700;color:#6366f1;line-height:1" x-text="stats.device_count"></p>
+            <button @click="goTo('devices')" class="btn btn-sm btn-secondary" style="margin-top:8px;width:100%;justify-content:center">Xem tất cả</button>
+          </div>
+        </div>
+        <!-- Recent activity -->
+        <div class="card" style="overflow:hidden">
+          <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center" class="dark:border-slate-700">
+            <span style="font-size:.8rem;font-weight:600;color:#64748b;letter-spacing:.04em;text-transform:uppercase">Hoạt động gần đây</span>
+          </div>
+          <template x-if="!stats.recentLogs || stats.recentLogs.length===0">
+            <div style="padding:40px;text-align:center;color:#94a3b8;font-size:.875rem">Chưa có dữ liệu</div>
+          </template>
+          <template x-for="log in (stats.recentLogs||[])" :key="log.created_at+log.license_key">
+            <div style="padding:12px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #f8fafc" class="dark:border-slate-700/50">
+              <span class="badge" :class="log.result==='success'?'badge-green':'badge-red'" x-text="log.result"></span>
+              <span style="font-family:monospace;font-size:.75rem;color:#64748b" x-text="log.license_key"></span>
+              <span style="font-size:.75rem;color:#94a3b8;margin-left:auto" x-text="log.created_at?.slice(0,16)?.replace('T',' ')"></span>
+              <span style="font-size:.7rem;color:#cbd5e1" x-text="log.country"></span>
+            </div>
+          </template>
+        </div>
+      </div>
+      <!-- ═══ LICENSES PAGE ════════════════════════════════ -->
+      <div x-show="page==='licenses'">
+        <!-- Toolbar -->
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px">
+          <div style="position:relative;flex:1;min-width:200px;max-width:280px">
+            <svg style="position:absolute;left:10px;top:50%;transform:translateY(-50%);pointer-events:none" width="15" height="15" fill="none" stroke="#94a3b8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input x-model="licSearch" @input.debounce.400ms="licPage=1;fetchLicenses()" type="search" placeholder="Tìm key, tên, email..." class="input" style="padding-left:34px">
+          </div>
+          <select x-model="licStatus" @change="licPage=1;fetchLicenses()" class="input" style="width:auto">
+            <option value="">Tất cả trạng thái</option>
+            <option value="active">Active</option>
+            <option value="disabled">Disabled</option>
+          </select>
+          <select x-model="licPlan" @change="licPage=1;fetchLicenses()" class="input" style="width:auto">
+            <option value="">Tất cả plan</option>
+            <option value="trial">Trial</option>
+            <option value="30days">30 ngày</option>
+            <option value="90days">90 ngày</option>
+            <option value="180days">180 ngày</option>
+            <option value="365days">365 ngày</option>
+            <option value="lifetime">Lifetime</option>
+          </select>
+          <button @click="openCreateModal()" class="btn btn-primary" style="margin-left:auto;white-space:nowrap">
+            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+            Tạo Key
+          </button>
+        </div>
+        <!-- Table -->
+        <div class="card" style="overflow:hidden">
+          <div style="overflow-x:auto">
+            <table>
+              <thead><tr>
+                <th>License Key</th>
+                <th>Khách hàng</th>
+                <th>Plan</th>
+                <th>Hết hạn</th>
+                <th>Trạng thái</th>
+                <th style="text-align:center">Thiết bị</th>
+                <th style="text-align:right">Thao tác</th>
+              </tr></thead>
+              <tbody>
+                <template x-if="licenses.length===0 && !loading">
+                  <tr><td colspan="7" style="padding:40px;text-align:center;color:#94a3b8">Không có dữ liệu</td></tr>
+                </template>
+                <template x-if="loading">
+                  <tr><td colspan="7" style="padding:40px;text-align:center;color:#94a3b8">Đang tải...</td></tr>
+                </template>
+                <template x-for="lic in licenses" :key="lic.id">
+                  <tr>
+                    <td>
+                      <span @click="copyText(lic.license_key)" title="Click để copy" style="font-family:monospace;font-size:.75rem;background:#f1f5f9;color:#4f46e5;padding:3px 8px;border-radius:5px;cursor:pointer;transition:all .15s" class="dark:bg-slate-700 dark:text-indigo-400" onmouseover="this.style.background='#e0e7ff'" onmouseout="this.style.background='#f1f5f9'" x-text="lic.license_key"></span>
+                    </td>
+                    <td>
+                      <div style="font-weight:500" x-text="lic.customer_name||'—'"></div>
+                      <div style="font-size:.75rem;color:#94a3b8" x-text="lic.email"></div>
+                    </td>
+                    <td><span class="badge badge-violet" x-text="planLabel(lic.plan)"></span></td>
+                    <td style="font-size:.8rem;color:#64748b">
+                      <span x-text="lic.expires_at ? fmtDate(lic.expires_at) : '♾ Lifetime'"></span>
+                      <span style="font-size:.7rem;color:#94a3b8" x-text="lic.expires_at ? daysLeft(lic.expires_at) : ''"></span>
+                    </td>
+                    <td><span class="badge" :class="statusClass(lic)" x-text="statusLabel(lic)"></span></td>
+                    <td style="text-align:center">
+                      <span style="font-size:.8rem;font-weight:600" :style="(lic.device_count||0)>=lic.device_limit?'color:#ef4444':'color:#64748b'" x-text="(lic.device_count||0)+'/'+lic.device_limit"></span>
+                    </td>
+                    <td>
+                      <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px">
+                        <button @click="viewLicense(lic.id)" class="btn btn-sm btn-ghost" title="Chi tiết">
+                          <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                        </button>
+                        <button @click="openEditModal(lic)" class="btn btn-sm btn-ghost" title="Sửa">
+                          <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        </button>
+                        <button @click="renewDialog(lic)" class="btn btn-sm btn-ghost" title="Gia hạn" style="color:#10b981">
+                          <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        </button>
+                        <button @click="toggleDisable(lic)" class="btn btn-sm" :class="lic.status==='disabled'?'btn-success':'btn-warning'" style="font-size:.7rem;padding:4px 10px" x-text="lic.status==='disabled'?'Bật':'Tắt'"></button>
+                        <button @click="deleteLicense(lic)" class="btn btn-sm btn-ghost" title="Xóa" style="color:#ef4444">
+                          <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <!-- Pagination -->
+          <div style="padding:12px 16px;border-top:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;font-size:.8rem;color:#94a3b8" class="dark:border-slate-700">
+            <span x-text="`${licTotal} license`"></span>
+            <div style="display:flex;align-items:center;gap:4px">
+              <button @click="licPrev()" :disabled="licPage<=1" class="btn btn-sm btn-secondary" style="padding:4px 10px">‹ Trước</button>
+              <span style="padding:4px 12px;font-size:.75rem" x-text="`${licPage} / ${licTotalPages}`"></span>
+              <button @click="licNext()" :disabled="licPage>=licTotalPages" class="btn btn-sm btn-secondary" style="padding:4px 10px">Sau ›</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- ═══ DEVICES PAGE ════════════════════════════════ -->
+      <div x-show="page==='devices'">
+        <div class="card" style="overflow:hidden">
+          <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center" class="dark:border-slate-700">
+            <span style="font-size:.8rem;font-weight:600;color:#64748b;letter-spacing:.04em;text-transform:uppercase">Thiết bị đã kích hoạt</span>
+            <span style="margin-left:auto;font-size:.75rem;color:#94a3b8" x-text="devTotal+' thiết bị'"></span>
+          </div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead><tr>
+                <th>Machine ID</th>
+                <th>License Key</th>
+                <th>Khách hàng</th>
+                <th>IP / Quốc gia</th>
+                <th>Kết nối lần cuối</th>
+                <th style="text-align:right">Thao tác</th>
+              </tr></thead>
+              <tbody>
+                <template x-if="devices.length===0">
+                  <tr><td colspan="6" style="padding:40px;text-align:center;color:#94a3b8">Không có thiết bị nào</td></tr>
+                </template>
+                <template x-for="dev in devices" :key="dev.id">
+                  <tr>
+                    <td style="font-family:monospace;font-size:.75rem;color:#475569" x-text="dev.machine_id"></td>
+                    <td><span style="font-family:monospace;font-size:.75rem;background:#f1f5f9;color:#4f46e5;padding:2px 7px;border-radius:4px" x-text="dev.license_key"></span></td>
+                    <td>
+                      <div style="font-weight:500" x-text="dev.customer_name||'—'"></div>
+                      <div style="font-size:.75rem;color:#94a3b8" x-text="dev.email"></div>
+                    </td>
+                    <td style="font-size:.8rem">
+                      <div x-text="dev.ip_address"></div>
+                      <div style="color:#94a3b8" x-text="dev.country"></div>
+                    </td>
+                    <td style="font-size:.8rem;color:#64748b" x-text="fmtDateTime(dev.last_seen)"></td>
+                    <td style="text-align:right">
+                      <button @click="deleteDevice(dev)" class="btn btn-sm btn-danger">
+                        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        Xóa
+                      </button>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <div style="padding:12px 16px;border-top:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;font-size:.8rem;color:#94a3b8" class="dark:border-slate-700">
+            <span x-text="devTotal+' thiết bị'"></span>
+            <div style="display:flex;align-items:center;gap:4px">
+              <button @click="devPrev()" :disabled="devPage<=1" class="btn btn-sm btn-secondary" style="padding:4px 10px">‹ Trước</button>
+              <span style="padding:4px 12px;font-size:.75rem" x-text="`${devPage} / ${devTotalPages}`"></span>
+              <button @click="devNext()" :disabled="devPage>=devTotalPages" class="btn btn-sm btn-secondary" style="padding:4px 10px">Sau ›</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ LOGS PAGE ════════════════════════════════════ -->
+      <div x-show="page==='logs'">
+        <div class="card" style="overflow:hidden">
+          <div style="padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center" class="dark:border-slate-700">
+            <span style="font-size:.8rem;font-weight:600;color:#64748b;letter-spacing:.04em;text-transform:uppercase">Activation Logs</span>
+            <span style="margin-left:auto;font-size:.75rem;color:#94a3b8" x-text="logsTotal+' bản ghi'"></span>
+          </div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead><tr>
+                <th>Thời gian</th>
+                <th>License Key</th>
+                <th>Khách hàng</th>
+                <th>Action</th>
+                <th>Result</th>
+                <th>IP / Country</th>
+                <th>Machine ID</th>
+              </tr></thead>
+              <tbody>
+                <template x-if="logs.length===0">
+                  <tr><td colspan="7" style="padding:40px;text-align:center;color:#94a3b8">Chưa có log nào</td></tr>
+                </template>
+                <template x-for="log in logs" :key="log.id">
+                  <tr>
+                    <td style="font-size:.75rem;color:#64748b;white-space:nowrap" x-text="fmtDateTime(log.created_at)"></td>
+                    <td><span style="font-family:monospace;font-size:.72rem;color:#4f46e5" x-text="log.license_key?.slice(0,14)+'…'"></span></td>
+                    <td style="font-size:.8rem" x-text="log.customer_name||'—'"></td>
+                    <td><span class="badge badge-gray" x-text="log.action"></span></td>
+                    <td><span class="badge" :class="log.result==='success'?'badge-green':'badge-red'" x-text="log.result"></span></td>
+                    <td style="font-size:.75rem">
+                      <div x-text="log.ip_address"></div>
+                      <div style="color:#94a3b8" x-text="log.country"></div>
+                    </td>
+                    <td style="font-family:monospace;font-size:.72rem;color:#94a3b8" x-text="log.machine_id||'—'"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <div style="padding:12px 16px;border-top:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;font-size:.8rem;color:#94a3b8" class="dark:border-slate-700">
+            <span x-text="logsTotal+' bản ghi'"></span>
+            <div style="display:flex;align-items:center;gap:4px">
+              <button @click="logsPrev()" :disabled="logsPage<=1" class="btn btn-sm btn-secondary" style="padding:4px 10px">‹ Trước</button>
+              <span style="padding:4px 12px;font-size:.75rem" x-text="`${logsPage} / ${logsTotalPages}`"></span>
+              <button @click="logsNext()" :disabled="logsPage>=logsTotalPages" class="btn btn-sm btn-secondary" style="padding:4px 10px">Sau ›</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<!-- ═══ CREATE / EDIT MODAL ═══════════════════════════ -->
+<div x-show="licModal.show" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none">
+  <div class="absolute inset-0" style="background:rgba(15,23,42,.6);backdrop-filter:blur(4px)" @click="licModal.show=false"></div>
+  <div class="relative card w-full max-w-lg" style="max-height:90vh;overflow-y:auto;border-radius:16px">
+    <!-- Modal header -->
+    <div style="padding:20px 24px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;gap:12px" class="dark:border-slate-700">
+      <div style="width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0" :style="licModal.isEdit?'background:#fef9c3':'background:#ede9fe'">
+        <svg width="18" height="18" fill="none" :stroke="licModal.isEdit?'#a16207':'#7c3aed'" viewBox="0 0 24 24">
+          <path x-show="licModal.isEdit" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+          <path x-show="!licModal.isEdit" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+        </svg>
+      </div>
+      <h3 style="font-size:1rem;font-weight:700" x-text="licModal.isEdit?'Chỉnh sửa License':'Tạo License Key mới'"></h3>
+      <button @click="licModal.show=false" style="margin-left:auto;padding:6px;border-radius:6px;background:transparent;border:none;cursor:pointer;color:#94a3b8" class="btn-ghost">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <!-- Modal body -->
+    <form @submit.prevent="saveLicense()" style="padding:24px">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div>
+            <label style="display:block;font-size:.75rem;font-weight:600;color:#64748b;margin-bottom:5px">Họ tên khách hàng *</label>
+            <input x-model="licModal.data.customer_name" type="text" class="input" placeholder="Nguyễn Văn A" required>
+          </div>
+          <div>
+            <label style="display:block;font-size:.75rem;font-weight:600;color:#64748b;margin-bottom:5px">Email</label>
+            <input x-model="licModal.data.email" type="email" class="input" placeholder="email@example.com">
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div>
+            <label style="display:block;font-size:.75rem;font-weight:600;color:#64748b;margin-bottom:5px">Plan *</label>
+            <select x-model="licModal.data.plan" class="input">
+              <option value="trial">Trial (7 ngày)</option>
+              <option value="30days">30 ngày</option>
+              <option value="90days">90 ngày</option>
+              <option value="180days">180 ngày</option>
+              <option value="365days">1 năm</option>
+              <option value="lifetime">Lifetime ♾</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:.75rem;font-weight:600;color:#64748b;margin-bottom:5px">Giới hạn thiết bị</label>
+            <input x-model.number="licModal.data.device_limit" type="number" min="1" max="100" class="input">
+          </div>
+        </div>
+        <div x-show="licModal.isEdit" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div>
+            <label style="display:block;font-size:.75rem;font-weight:600;color:#64748b;margin-bottom:5px">Trạng thái</label>
+            <select x-model="licModal.data.status" class="input">
+              <option value="active">Active</option>
+              <option value="disabled">Disabled</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:.75rem;font-weight:600;color:#64748b;margin-bottom:5px">Hết hạn (bỏ trống = Lifetime)</label>
+            <input x-model="licModal.data.expires_at" type="date" class="input">
+          </div>
+        </div>
+        <div>
+          <label style="display:block;font-size:.75rem;font-weight:600;color:#64748b;margin-bottom:5px">Ghi chú</label>
+          <input x-model="licModal.data.note" type="text" class="input" placeholder="Ghi chú tuỳ ý...">
+        </div>
+        <div x-show="licModal.error" style="background:#fee2e2;border:1px solid #fecaca;border-radius:8px;padding:10px 14px;color:#b91c1c;font-size:.8rem" x-text="licModal.error"></div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end">
+        <button type="button" @click="licModal.show=false" class="btn btn-secondary">Huỷ</button>
+        <button type="submit" class="btn btn-primary" :disabled="licModal.saving">
+          <svg x-show="licModal.saving" class="spin" width="14" height="14" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="rgba(255,255,255,.3)" stroke-width="4"/><path fill="rgba(255,255,255,.9)" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+          <span x-text="licModal.isEdit?'Lưu thay đổi':'Tạo Key'"></span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+<!-- ═══ VIEW LICENSE MODAL ════════════════════════════ -->
+<div x-show="viewModal.show" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none">
+  <div class="absolute inset-0" style="background:rgba(15,23,42,.6);backdrop-filter:blur(4px)" @click="viewModal.show=false"></div>
+  <div class="relative card w-full max-w-2xl" style="max-height:90vh;overflow-y:auto;border-radius:16px">
+    <div style="padding:20px 24px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;gap:12px" class="dark:border-slate-700">
+      <div style="width:36px;height:36px;background:#dbeafe;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <svg width="18" height="18" fill="none" stroke="#1d4ed8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+      </div>
+      <h3 style="font-size:1rem;font-weight:700">Chi tiết License</h3>
+      <button @click="viewModal.show=false" class="btn-ghost" style="margin-left:auto">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <template x-if="viewModal.license">
+      <div style="padding:24px;display:flex;flex-direction:column;gap:20px">
+        <!-- Key highlight -->
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;display:flex;align-items:center;gap:10px" class="dark:bg-slate-700/50 dark:border-slate-600">
+          <svg width="16" height="16" fill="none" stroke="#6366f1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+          <span style="font-family:monospace;font-size:.95rem;font-weight:700;color:#4f46e5;flex:1;letter-spacing:.05em" x-text="viewModal.license.license_key"></span>
+          <button @click="copyText(viewModal.license.license_key)" class="btn btn-sm btn-secondary" style="padding:4px 12px;font-size:.72rem">Sao chép</button>
+        </div>
+        <!-- Info grid -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div style="background:#f8fafc;border-radius:8px;padding:12px" class="dark:bg-slate-700/40">
+            <div style="font-size:.7rem;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Khách hàng</div>
+            <div style="font-weight:600" x-text="viewModal.license.customer_name||'—'"></div>
+          </div>
+          <div style="background:#f8fafc;border-radius:8px;padding:12px" class="dark:bg-slate-700/40">
+            <div style="font-size:.7rem;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Email</div>
+            <div x-text="viewModal.license.email||'—'"></div>
+          </div>
+          <div style="background:#f8fafc;border-radius:8px;padding:12px" class="dark:bg-slate-700/40">
+            <div style="font-size:.7rem;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Plan</div>
+            <span class="badge badge-violet" x-text="planLabel(viewModal.license.plan)"></span>
+          </div>
+          <div style="background:#f8fafc;border-radius:8px;padding:12px" class="dark:bg-slate-700/40">
+            <div style="font-size:.7rem;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Trạng thái</div>
+            <span class="badge" :class="statusClass(viewModal.license)" x-text="statusLabel(viewModal.license)"></span>
+          </div>
+          <div style="background:#f8fafc;border-radius:8px;padding:12px" class="dark:bg-slate-700/40">
+            <div style="font-size:.7rem;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Hết hạn</div>
+            <div x-text="viewModal.license.expires_at ? fmtDate(viewModal.license.expires_at)+' '+daysLeft(viewModal.license.expires_at) : '♾ Lifetime'"></div>
+          </div>
+          <div style="background:#f8fafc;border-radius:8px;padding:12px" class="dark:bg-slate-700/40">
+            <div style="font-size:.7rem;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Thiết bị</div>
+            <div x-text="(viewModal.devices.length||0)+' / '+viewModal.license.device_limit+' thiết bị'"></div>
+          </div>
+        </div>
+        <!-- Devices list -->
+        <div x-show="viewModal.devices.length>0">
+          <div style="font-size:.8rem;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Thiết bị kích hoạt</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <template x-for="dev in viewModal.devices" :key="dev.id">
+              <div style="display:flex;align-items:center;gap:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 14px" class="dark:bg-slate-700/40 dark:border-slate-600">
+                <svg width="16" height="16" fill="none" stroke="#6366f1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                <div style="flex:1;min-width:0">
+                  <div style="font-family:monospace;font-size:.78rem;font-weight:600;color:#334155" x-text="dev.machine_id" class="dark:text-slate-300"></div>
+                  <div style="font-size:.72rem;color:#94a3b8;margin-top:2px" x-text="dev.ip_address+' · '+dev.country+' · '+fmtDateTime(dev.last_seen)"></div>
+                </div>
+                <button @click="resetDeviceFromView(viewModal.license.id, dev.machine_id)" class="btn btn-sm btn-danger">
+                  <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+            </template>
+          </div>
+        </div>
+        <!-- Note -->
+        <div x-show="viewModal.license.note" style="background:#fef9c3;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:.8rem;color:#92400e" class="dark:bg-yellow-900/20 dark:border-yellow-800 dark:text-yellow-300">
+          <strong>Ghi chú:</strong> <span x-text="viewModal.license.note"></span>
+        </div>
+      </div>
+    </template>
+  </div>
+</div>
+
+<!-- ═══ RENEW MODAL ═══════════════════════════════════ -->
+<div x-show="renewModal.show" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none">
+  <div class="absolute inset-0" style="background:rgba(15,23,42,.6);backdrop-filter:blur(4px)" @click="renewModal.show=false"></div>
+  <div class="relative card w-full max-w-sm" style="border-radius:16px;overflow:hidden">
+    <!-- Header -->
+    <div style="padding:18px 20px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;gap:10px" class="dark:border-slate-700">
+      <div style="width:34px;height:34px;background:#dcfce7;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <svg width="17" height="17" fill="none" stroke="#16a34a" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+      </div>
+      <div>
+        <h3 style="font-size:.9rem;font-weight:700;line-height:1.2">Gia hạn License</h3>
+        <p style="font-size:.72rem;color:#94a3b8;margin-top:2px">Khách hàng: <strong style="color:#475569" class="dark:text-slate-300" x-text="renewModal.license?.customer_name"></strong></p>
+      </div>
+      <button @click="renewModal.show=false" class="btn-ghost" style="margin-left:auto">
+        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <!-- Body -->
+    <div style="padding:20px">
+      <p style="font-size:.75rem;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Chọn thời gian gia hạn</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+        <button @click="renewModal.days='30'" class="btn" style="justify-content:center;transition:all .15s" :class="renewModal.days==='30'?'btn-primary':'btn-secondary'">+30 ngày</button>
+        <button @click="renewModal.days='90'" class="btn" style="justify-content:center;transition:all .15s" :class="renewModal.days==='90'?'btn-primary':'btn-secondary'">+90 ngày</button>
+        <button @click="renewModal.days='180'" class="btn" style="justify-content:center;transition:all .15s" :class="renewModal.days==='180'?'btn-primary':'btn-secondary'">+180 ngày</button>
+        <button @click="renewModal.days='365'" class="btn" style="justify-content:center;transition:all .15s" :class="renewModal.days==='365'?'btn-primary':'btn-secondary'">+365 ngày</button>
+      </div>
+      <button @click="renewModal.days='lifetime'" class="btn" style="justify-content:center;width:100%;transition:all .15s" :class="renewModal.days==='lifetime'?'btn-primary':'btn-secondary'">
+        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192L5.636 18.364M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+        Lifetime (không giới hạn)
+      </button>
+    </div>
+    <!-- Footer -->
+    <div style="padding:12px 20px 20px;display:flex;gap:8px;justify-content:flex-end">
+      <button @click="renewModal.show=false" class="btn btn-secondary">Huỷ</button>
+      <button @click="doRenew()" class="btn btn-success">
+        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+        Xác nhận gia hạn
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CONFIRM DIALOG ════════════════════════════════ -->
+<div x-show="confirmState.show" class="fixed inset-0 z-[60] flex items-center justify-center p-4" style="display:none">
+  <div class="absolute inset-0" style="background:rgba(15,23,42,.65);backdrop-filter:blur(4px)"></div>
+  <div class="relative card w-full max-w-xs" style="border-radius:16px;overflow:hidden">
+    <div style="padding:20px 20px 8px;display:flex;align-items:flex-start;gap:12px">
+      <div style="width:36px;height:36px;background:#fee2e2;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px">
+        <svg width="18" height="18" fill="none" stroke="#dc2626" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+      </div>
+      <div>
+        <h4 style="font-size:.875rem;font-weight:700;margin-bottom:6px">Xác nhận thao tác</h4>
+        <p style="font-size:.8rem;color:#64748b;white-space:pre-wrap;line-height:1.5" class="dark:text-slate-400" x-text="confirmState.msg"></p>
+      </div>
+    </div>
+    <div style="padding:12px 20px 20px;display:flex;gap:8px;justify-content:flex-end">
+      <button @click="resolveConfirm(false)" class="btn btn-secondary btn-sm">Huỷ bỏ</button>
+      <button @click="resolveConfirm(true)" class="btn btn-danger btn-sm">
+        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+        Xác nhận
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TOAST ═════════════════════════════════════════ -->
+<div x-show="toast.show"
+  x-transition:enter="transition ease-out duration-200"
+  x-transition:enter-start="opacity-0 translate-y-2 scale-95"
+  x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+  x-transition:leave="transition ease-in duration-150"
+  x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+  x-transition:leave-end="opacity-0 translate-y-1 scale-95"
+  class="fixed bottom-6 right-6 z-[70]" style="display:none;max-width:360px;min-width:260px">
+  <div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.18);font-size:.85rem;font-weight:500"
+    :style="toast.type==='error'
+      ? 'background:#fef2f2;border:1px solid #fecaca;color:#991b1b'
+      : toast.type==='warning'
+        ? 'background:#fffbeb;border:1px solid #fde68a;color:#92400e'
+        : 'background:#f0fdf4;border:1px solid #bbf7d0;color:#166534'">
+    <!-- Icon -->
+    <div style="flex-shrink:0;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center"
+      :style="toast.type==='error' ? 'background:#fee2e2' : toast.type==='warning' ? 'background:#fef3c7' : 'background:#dcfce7'">
+      <template x-if="toast.type==='error'">
+        <svg width="14" height="14" fill="none" stroke="#dc2626" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+      </template>
+      <template x-if="toast.type==='warning'">
+        <svg width="14" height="14" fill="none" stroke="#d97706" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M12 3l9 16H3L12 3z"/></svg>
+      </template>
+      <template x-if="toast.type!=='error' && toast.type!=='warning'">
+        <svg width="14" height="14" fill="none" stroke="#16a34a" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+      </template>
+    </div>
+    <span style="flex:1;line-height:1.4" x-text="toast.msg"></span>
+    <button @click="toast.show=false"
+      style="flex-shrink:0;background:transparent;border:none;cursor:pointer;padding:2px;opacity:.5;line-height:1"
+      onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='.5'">
+      <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+  </div>
+</div>
+<script>
+function app() {
+  return {
+    appName: 'License Dashboard',
+    isLoggedIn: false,
+    adminUser: '',
+    darkMode: localStorage.getItem('darkMode') === 'true',
+    page: 'dashboard',
+    loading: false,
+    login: { username:'', password:'', loading:false, error:'' },
+    toast: { show:false, msg:'', type:'success' },
+    toastTimer: null,
+    confirmState: { show:false, msg:'', resolve:null },
+    stats: { total:0, active:0, expired:0, disabled:0, device_count:0, recentLogs:[], last7Days:[] },
+    chartInstance: null,
+    licenses: [], licTotal:0, licPage:1, licLimit:20,
+    licSearch:'', licStatus:'', licPlan:'',
+    licModal: { show:false, isEdit:false, id:null, saving:false, error:'',
+      data:{ customer_name:'', email:'', plan:'30days', device_limit:1, note:'', status:'active', expires_at:'' } },
+    viewModal: { show:false, license:null, devices:[] },
+    renewModal: { show:false, license:null, days:'30' },
+    devices:[], devTotal:0, devPage:1,
+    logs:[], logsTotal:0, logsPage:1,
+
+    // ── Init: check auth cookie ───────────────────────────────────────
+    async init() {
+      if (this.darkMode) document.documentElement.classList.add('dark');
+      try {
+        const r = await fetch('/api/me');
+        if (r.ok) {
+          const d = await r.json();
+          this.adminUser = d.data?.username || 'admin';
+          this.isLoggedIn = true;
+          await this.fetchDashboard();
+        }
+      } catch {}
+    },
+
+    // ── Auth ──────────────────────────────────────────────────────────
+    async doLogin() {
+      this.login.loading = true; this.login.error = '';
+      try {
+        const r = await fetch('/api/login', { method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ username: this.login.username, password: this.login.password }) });
+        const d = await r.json();
+        if (r.ok) {
+          this.adminUser = this.login.username; this.login.password = '';
+          this.isLoggedIn = true; await this.fetchDashboard();
+        } else { this.login.error = d.message || 'Đăng nhập thất bại'; }
+      } catch { this.login.error = 'Lỗi kết nối server'; }
+      finally { this.login.loading = false; }
+    },
+
+    async doLogout() {
+      await fetch('/api/logout', { method:'POST' });
+      this.isLoggedIn = false; this.adminUser = '';
+    },
+
+    // ── Navigation ────────────────────────────────────────────────────
+    goTo(p) {
+      this.page = p;
+      if (p==='dashboard') this.fetchDashboard();
+      if (p==='licenses')  this.fetchLicenses();
+      if (p==='devices')   this.fetchDevices();
+      if (p==='logs')      this.fetchLogs();
+    },
+
+    toggleDark() {
+      this.darkMode = !this.darkMode;
+      localStorage.setItem('darkMode', this.darkMode);
+      document.documentElement.classList.toggle('dark', this.darkMode);
+    },
+
+    // ── Toast & Confirm ───────────────────────────────────────────────
+    showToast(msg, type='success') {
+      this.toast = { show:true, msg, type };
+      clearTimeout(this.toastTimer);
+      this.toastTimer = setTimeout(() => { this.toast.show = false; }, 3500);
+    },
+
+    confirm(msg) {
+      return new Promise(resolve => {
+        this.confirmState = { show:true, msg, resolve };
+      });
+    },
+
+    resolveConfirm(val) {
+      this.confirmState.show = false;
+      if (this.confirmState.resolve) { this.confirmState.resolve(val); this.confirmState.resolve = null; }
+    },
+
+    // ── Generic fetch helper ──────────────────────────────────────────
+    async api(url, opts={}) {
+      const r = await fetch(url, {
+        ...opts, headers:{ 'Content-Type':'application/json', ...(opts.headers||{}) } });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.message || 'Lỗi server ('+r.status+')');
+      return d.data !== undefined ? d.data : d;
+    },
+
+    // ── Dashboard ─────────────────────────────────────────────────────
+    async fetchDashboard() {
+      try {
+        const d = await this.api('/api/dashboard');
+        this.stats = d;
+        await this.$nextTick();
+        this.renderChart(d.last7Days || [], d.activations7Days || []);
+      } catch(e) { this.showToast(e.message, 'error'); }
+    },
+
+    renderChart(created7Days = [], activated7Days = []) {
+      const ctx = document.getElementById('statsChart');
+      if (!ctx) return;
+      if (this.chartInstance) { this.chartInstance.destroy(); this.chartInstance = null; }
+      // Build full 7-day label array (last 7 days including today)
+      const allDays = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        allDays.push(d.toISOString().slice(0, 10));
+      }
+      const createdMap   = Object.fromEntries((created7Days   || []).map(r => [r.day, r.count]));
+      const activatedMap = Object.fromEntries((activated7Days || []).map(r => [r.day, r.count]));
+      const createdData   = allDays.map(d => createdMap[d]   || 0);
+      const activatedData = allDays.map(d => activatedMap[d] || 0);
+      const labels = allDays.map(d => d.slice(5).replace('-', '/'));
+      this.chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: { labels,
+          datasets: [
+            { label:'Kích hoạt', data: activatedData, backgroundColor:'rgba(99,102,241,0.7)', borderRadius:4 },
+            { label:'Tạo mới',   data: createdData,   backgroundColor:'rgba(16,185,129,0.7)', borderRadius:4 },
+          ]},
+        options: { responsive:true, plugins:{ legend:{ labels:{ color: this.darkMode?'#e5e7eb':'#374151' }}},
+          scales:{ x:{ ticks:{ color: this.darkMode?'#9ca3af':'#6b7280' }},
+                   y:{ ticks:{ color: this.darkMode?'#9ca3af':'#6b7280' }, beginAtZero:true }}}});
+    },
+
+    // ── Licenses list ─────────────────────────────────────────────────
+    async fetchLicenses() {
+      this.loading = true;
+      try {
+        const q = new URLSearchParams({ page: this.licPage, limit: this.licLimit });
+        if (this.licSearch) q.set('q', this.licSearch);
+        if (this.licStatus) q.set('status', this.licStatus);
+        if (this.licPlan)   q.set('plan',   this.licPlan);
+        const d = await this.api('/api/licenses?'+q);
+        this.licenses = d.licenses || [];
+        this.licTotal  = d.total || 0;
+      } catch(e) { this.showToast(e.message,'error'); }
+      finally { this.loading = false; }
+    },
+
+    get licTotalPages() { return Math.max(1, Math.ceil(this.licTotal / this.licLimit)); },
+    licPrev()  { if (this.licPage>1)                   { this.licPage--; this.fetchLicenses(); } },
+    licNext()  { if (this.licPage<this.licTotalPages)  { this.licPage++; this.fetchLicenses(); } },
+    licSearch2() { this.licPage=1; this.fetchLicenses(); },
+
+    // ── License modal helpers ─────────────────────────────────────────
+    openCreateModal() {
+      this.licModal = { show:true, isEdit:false, id:null, saving:false, error:'',
+        data:{ customer_name:'', email:'', plan:'30days', device_limit:1, note:'', status:'active', expires_at:'' } };
+    },
+
+    openEditModal(lic) {
+      this.licModal = { show:true, isEdit:true, id:lic.id, saving:false, error:'',
+        data:{ customer_name: lic.customer_name||'', email: lic.email||'',
+               plan: lic.plan||'30days', device_limit: lic.device_limit||1,
+               note: lic.note||'', status: lic.status||'active',
+               expires_at: lic.expires_at ? lic.expires_at.slice(0,10) : '' }};
+    },
+
+    async saveLicense() {
+      this.licModal.saving = true; this.licModal.error = '';
+      try {
+        if (this.licModal.isEdit) {
+          await this.api('/api/licenses/'+this.licModal.id, { method:'PUT', body: JSON.stringify(this.licModal.data) });
+          this.showToast('Đã cập nhật license');
+        } else {
+          await this.api('/api/licenses', { method:'POST', body: JSON.stringify(this.licModal.data) });
+          this.showToast('Đã tạo license mới', 'success');
+        }
+        this.licModal.show = false; this.fetchLicenses();
+      } catch(e) { this.licModal.error = e.message; }
+      finally { this.licModal.saving = false; }
+    },
+
+    async deleteLicense(lic) {
+      const ok = await this.confirm('Xóa license "'+lic.license_key+'"?');
+      if (!ok) return;
+      try { await this.api('/api/licenses/'+lic.id, { method:'DELETE' });
+        this.showToast('Đã xóa'); this.fetchLicenses(); }
+      catch(e) { this.showToast(e.message,'error'); }
+    },
+
+    async toggleDisable(lic) {
+      const action = lic.status==='disabled' ? 'bật lại' : 'vô hiệu hóa';
+      const ok = await this.confirm('Xác nhận '+action+' license này?');
+      if (!ok) return;
+      try { await this.api('/api/licenses/'+lic.id+'/disable', { method:'POST' });
+        this.showToast('Đã cập nhật trạng thái'); this.fetchLicenses(); }
+      catch(e) { this.showToast(e.message,'error'); }
+    },
+
+    renewDialog(lic) { this.renewModal = { show:true, license:lic, days:'30' }; },
+
+    async doRenew() {
+      const { license, days } = this.renewModal;
+      try { await this.api('/api/licenses/'+license.id+'/renew', { method:'POST', body: JSON.stringify({ days: days === 'lifetime' ? 'lifetime' : parseInt(days) }) });
+        this.showToast(days === 'lifetime' ? 'Đã gia hạn Lifetime' : 'Đã gia hạn +'+days+' ngày'); this.renewModal.show = false; this.fetchLicenses(); }
+      catch(e) { this.showToast(e.message,'error'); }
+    },
+
+    async viewLicense(id) {
+      try {
+        const d = await this.api('/api/licenses/'+id);
+        this.viewModal = { show:true, license: d, devices: d.devices || [] };
+      } catch(e) { this.showToast(e.message,'error'); }
+    },
+
+    async resetDeviceFromView(licId, machineId) {
+      const ok = await this.confirm('Xóa thiết bị "'+(machineId||'?')+'"?');
+      if (!ok) return;
+      try { await this.api('/api/licenses/'+licId+'/reset-device', { method:'POST', body: JSON.stringify({ machine_id: machineId }) });
+        this.showToast('Đã xóa thiết bị'); await this.viewLicense(licId); }
+      catch(e) { this.showToast(e.message,'error'); }
+    },
+
+    // ── Devices ───────────────────────────────────────────────────────
+    async fetchDevices() {
+      this.loading = true;
+      try {
+        const q = new URLSearchParams({ page: this.devPage, limit: 20 });
+        const d = await this.api('/api/devices?'+q);
+        this.devices  = d.devices || [];
+        this.devTotal = d.total || 0;
+      } catch(e) { this.showToast(e.message,'error'); }
+      finally { this.loading = false; }
+    },
+
+    get devTotalPages() { return Math.max(1, Math.ceil(this.devTotal / 20)); },
+    devPrev() { if (this.devPage>1)                  { this.devPage--; this.fetchDevices(); } },
+    devNext() { if (this.devPage<this.devTotalPages) { this.devPage++; this.fetchDevices(); } },
+
+    async deleteDevice(dev) {
+      const ok = await this.confirm('Xóa thiết bị "'+dev.machine_id+'"?');
+      if (!ok) return;
+      try { await this.api('/api/devices/'+dev.id, { method:'DELETE' });
+        this.showToast('Đã xóa thiết bị'); this.fetchDevices(); }
+      catch(e) { this.showToast(e.message,'error'); }
+    },
+
+    // ── Logs ──────────────────────────────────────────────────────────
+    async fetchLogs() {
+      this.loading = true;
+      try {
+        const q = new URLSearchParams({ page: this.logsPage, limit: 30 });
+        const d = await this.api('/api/logs?'+q);
+        this.logs       = d.logs || [];
+        this.logsTotal  = d.total || 0;
+      } catch(e) { this.showToast(e.message,'error'); }
+      finally { this.loading = false; }
+    },
+
+    get logsTotalPages() { return Math.max(1, Math.ceil(this.logsTotal / 30)); },
+    logsPrev() { if (this.logsPage>1)                   { this.logsPage--; this.fetchLogs(); } },
+    logsNext() { if (this.logsPage<this.logsTotalPages) { this.logsPage++; this.fetchLogs(); } },
+
+    // ── Helpers ───────────────────────────────────────────────────────
+    copyText(text) {
+      navigator.clipboard.writeText(text).then(
+        () => this.showToast('Đã sao chép!'),
+        () => this.showToast('Không sao chép được','error')
+      );
+    },
+
+    planLabel(plan) {
+      const map = { 'trial':'Dùng thử (7 ngày)','30days':'30 ngày','90days':'90 ngày',
+        '180days':'6 tháng','365days':'1 năm','lifetime':'Vĩnh viễn' };
+      return map[plan] || plan || '—';
+    },
+
+    statusLabel(lic) {
+      if (!lic) return '—';
+      if (lic.status === 'disabled') return 'Đã tắt';
+      if (!lic.expires_at) return 'Hoạt động';
+      const diff = new Date(lic.expires_at) - new Date();
+      if (diff < 0) return 'Hết hạn';
+      if (diff < 7*86400*1000) return 'Sắp hết hạn';
+      return 'Hoạt động';
+    },
+
+    statusClass(lic) {
+      if (!lic) return 'badge-gray';
+      if (lic.status === 'disabled') return 'badge-red';
+      if (!lic.expires_at) return 'badge-green';
+      const diff = new Date(lic.expires_at) - new Date();
+      if (diff < 0) return 'badge-red';
+      if (diff < 7*86400*1000) return 'badge-yellow';
+      return 'badge-green';
+    },
+
+    fmtDate(iso) {
+      if (!iso) return '—';
+      return new Date(iso).toLocaleDateString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric' });
+    },
+
+    fmtDateTime(iso) {
+      if (!iso) return '—';
+      return new Date(iso).toLocaleString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+    },
+
+    daysLeft(iso) {
+      if (!iso) return '';
+      const diff = Math.ceil((new Date(iso) - new Date()) / 86400000);
+      if (diff < 0) return '(hết hạn)';
+      return '(còn '+diff+' ngày)';
+    },
+  };
+}
+</script>
+</body>
+</html>
