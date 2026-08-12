@@ -18,9 +18,10 @@ export async function loginAdmin(username, password, env) {
 
   const ok = await verifyPassword(password, stored);
 
-  console.log("Username nhập:", username);
-  console.log("Password nhập:", password);
-  console.log("Hash lưu:", stored);
+  console.log("Username:", username);
+  console.log("Hash exists:", !!stored);
+  console.log("Hash length:", stored?.length);
+  console.log("Hash format:", stored?.startsWith("pbkdf2:sha256:100000:"));
   console.log("Verify result:", ok);
 
   if (!ok) return null;

@@ -1,0 +1,29 @@
+name       = "license-dashboard"
+main       = "src/index.js"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+
+# ── D1 database ────────────────────────────────────────────────────────────
+[[d1_databases]]
+binding       = "DB"
+database_name = "license_db"
+database_id   = "8c0fc7a7-9ee6-4b5c-9ac2-04bf3a2c8e13"
+
+# ── KV namespace (rate limiting) ───────────────────────────────────────────
+[[kv_namespaces]]
+binding  = "KV"
+id       = "5470649fcd1b4196aad2b53b46190deb"
+
+# ── Static assets (SPA) ────────────────────────────────────────────────────
+[assets]
+directory = "./public"
+
+# ── Environment variables (non-secret) ────────────────────────────────────
+[vars]
+ADMIN_USER    = "admin"
+APP_NAME      = "License Dashboard"
+APP_VERSION   = "1.0.0"
+
+# ── Secrets (set with: wrangler secret put <NAME>) ─────────────────────────
+# JWT_SECRET              — random 64-char string
+# ADMIN_PASSWORD_HASH     — output of scripts/hash_password.js

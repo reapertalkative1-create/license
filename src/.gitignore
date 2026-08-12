@@ -1,0 +1,11 @@
+# Wrangler local dev secrets — chứa JWT_SECRET, ADMIN_PASSWORD_HASH
+.dev.vars
+
+# Wrangler local state (D1 local, KV local, cache)
+.wrangler/
+
+# Node modules
+node_modules/
+
+# Logs
+*.log

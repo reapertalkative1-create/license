@@ -108,20 +108,31 @@ export const updateLicense = withAuth(async (request, env, _ctx, _admin, id) => 
   let body;
   try { body = await request.json(); } catch { return badRequest('JSON không hợp lệ'); }
 
-  const allowed   = ['customer_name', 'email', 'device_limit', 'status', 'expires_at', 'note'];
+  const allowed   = ['license_key', 'customer_name', 'email', 'plan', 'device_limit', 'status', 'expires_at', 'note'];
   const setClauses = [];
   const args       = [];
 
   for (const field of allowed) {
     if (!(field in body)) continue;
     const val = body[field];
-    if (field === 'email'        && val && !isValidEmail(val))        return badRequest('Email không hợp lệ');
-    if (field === 'status'       && !isValidStatus(val))              return badRequest('Status không hợp lệ');
-    if (field === 'device_limit' && !isValidDeviceLimit(val))         return badRequest('Device limit không hợp lệ');
+    if (field === 'license_key') {
+      const key = String(val || '').trim().toUpperCase();
+      if (!/^[A-Z0-9]{5}(?:-[A-Z0-9]{5}){3}$/.test(key)) return badRequest('License key phải dạng XXXXX-XXXXX-XXXXX-XXXXX');
+      const same = await getLicenseByKey(env.DB, key);
+      if (same && Number(same.id) !== Number(id)) return conflict('License key đã tồn tại');
+      setClauses.push('license_key = ?');
+      args.push(key);
+      continue;
+    }
+    if (field === 'customer_name' && !String(val || '').trim()) return badRequest('Tên khách hàng là bắt buộc');
+    if (field === 'email'        && val && !isValidEmail(val)) return badRequest('Email không hợp lệ');
+    if (field === 'plan'         && !isValidPlan(val)) return badRequest('Plan không hợp lệ');
+    if (field === 'status'       && !isValidStatus(val)) return badRequest('Status không hợp lệ');
+    if (field === 'device_limit' && !isValidDeviceLimit(val)) return badRequest('Device limit không hợp lệ');
     if (field === 'expires_at'   && val !== null && val !== ''
-        && !/^\d{4}-\d{2}-\d{2}$/.test(val))                         return badRequest('expires_at phải dạng YYYY-MM-DD hoặc null');
+        && !/^\d{4}-\d{2}-\d{2}$/.test(val)) return badRequest('expires_at phải dạng YYYY-MM-DD hoặc null');
     setClauses.push(`${field} = ?`);
-    args.push(field === 'device_limit' ? parseInt(val, 10) : (val === '' ? null : val));
+    args.push(field === 'device_limit' ? parseInt(val, 10) : (field === 'customer_name' || field === 'note' ? sanitizeText(val, field === 'note' ? 500 : 200) : (val === '' ? null : val)));
   }
 
   if (!setClauses.length) return badRequest('Không có field nào để cập nhật');
